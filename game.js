@@ -49,6 +49,7 @@
     score: 0,
     lives: 3,
     multiplier: 1,
+    bestMultiplier: 1,
     riskCooldown: 0,
     shieldTimer: 0,
     tutorialStep: 1, // 1: move, 2: collect orb, 3: risk pass, 4: complete
@@ -138,6 +139,7 @@
     state.score = 0;
     state.lives = 3;
     state.multiplier = 1;
+    state.bestMultiplier = 1;
     state.riskCooldown = 0;
     state.shieldTimer = 0;
     state.tutorialStep = 1;
@@ -212,9 +214,9 @@
     updateHud();
     showOverlay(
       `Level ${state.level} Complete!`,
-      "Get ready for the next wave.",
-      `Score: ${Math.floor(state.score)}`,
-      `Start Level ${state.level + 1}`
+      "Awesome job! You reached the target score.",
+      `Score: ${Math.floor(state.score)}  •  Best Multiplier: x${Number(state.bestMultiplier.toFixed(1))}`,
+      `Continue to Level ${state.level + 1}`
     );
   }
 
@@ -225,7 +227,7 @@
     showOverlay(
       "You Win!",
       `You cleared all ${MAX_LEVEL} levels!`,
-      `Final Score: ${Math.floor(state.score)}`,
+      `Final Score: ${Math.floor(state.score)}  •  Best Multiplier: x${Number(state.bestMultiplier.toFixed(1))}`,
       "Play Again"
     );
   }
@@ -388,6 +390,9 @@
     );
     if (entity.inRiskZone && !inRisk && state.riskCooldown <= 0 && state.shieldTimer <= 0) {
       state.multiplier = Math.min(5, state.multiplier + 0.5);
+      if (state.multiplier > state.bestMultiplier) {
+        state.bestMultiplier = state.multiplier;
+      }
       const safeBonus = Math.round(25 * state.multiplier);
       state.score += safeBonus;
       state.riskCooldown = 1.5;
@@ -526,6 +531,9 @@
         const orbPoints = Math.round(100 * state.multiplier);
         state.score += orbPoints;
         state.multiplier = Math.min(5, state.multiplier + 1);
+        if (state.multiplier > state.bestMultiplier) {
+          state.bestMultiplier = state.multiplier;
+        }
         if (state.tutorialStep === 2) {
           state.tutorialStep = 3;
         }
