@@ -56,6 +56,7 @@
       speed: 360,
     },
     hazards: [],
+    patrols: [],
     orbs: [],
     particles: [],
   };
@@ -65,6 +66,51 @@
   function resetPlayerPosition() {
     state.player.x = WIDTH / 2;
     state.player.y = HEIGHT - WALL_THICKNESS - 34;
+  }
+
+  function spawnLevelPatrols() {
+    state.patrols = [];
+    const patrolSpeed = 65 + state.level * 8;
+    const laneTemplates = [
+      {
+        x: WIDTH * 0.3,
+        y: HEIGHT * 0.34,
+        vx: patrolSpeed,
+        vy: 0,
+        minX: WALL_THICKNESS + 90,
+        maxX: WIDTH - WALL_THICKNESS - 90,
+        minY: 0,
+        maxY: HEIGHT,
+        size: 24,
+      },
+      {
+        x: WIDTH * 0.7,
+        y: HEIGHT * 0.58,
+        vx: -patrolSpeed,
+        vy: 0,
+        minX: WALL_THICKNESS + 90,
+        maxX: WIDTH - WALL_THICKNESS - 90,
+        minY: 0,
+        maxY: HEIGHT,
+        size: 24,
+      },
+      {
+        x: WIDTH * 0.5,
+        y: HEIGHT * 0.45,
+        vx: 0,
+        vy: patrolSpeed * 0.85,
+        minX: 0,
+        maxX: WIDTH,
+        minY: WALL_THICKNESS + 70,
+        maxY: HEIGHT - WALL_THICKNESS - 95,
+        size: 22,
+      },
+    ];
+
+    const count = Math.min(laneTemplates.length, state.level);
+    for (let i = 0; i < count; i += 1) {
+      state.patrols.push({ ...laneTemplates[i] });
+    }
   }
 
   function resetGame() {
@@ -79,6 +125,7 @@
     state.orbs = [];
     state.particles = [];
     resetPlayerPosition();
+    spawnLevelPatrols();
     updateHud();
   }
 
@@ -96,6 +143,7 @@
     state.hazards = [];
     state.orbs = [];
     resetPlayerPosition();
+    spawnLevelPatrols();
     state.mode = STATES.PLAYING;
     state.paused = false;
     state.lastTime = performance.now();
@@ -322,6 +370,37 @@
       }
     }
 
+    for (const p of state.patrols) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (p.vx !== 0 && (p.x <= p.minX || p.x >= p.maxX)) {
+        p.vx *= -1;
+        p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
+      }
+      if (p.vy !== 0 && (p.y <= p.minY || p.y >= p.maxY)) {
+        p.vy *= -1;
+        p.y = Math.max(p.minY, Math.min(p.maxY, p.y));
+      }
+
+      if (
+        rectsOverlap(
+          state.player.x,
+          state.player.y,
+          state.player.width,
+          state.player.height,
+          p.x,
+          p.y,
+          p.size,
+          p.size
+        )
+      ) {
+        emitParticles(state.player.x, state.player.y, "#ff2e93", 22);
+        triggerLose();
+        return;
+      }
+    }
+
     for (let i = state.orbs.length - 1; i >= 0; i -= 1) {
       const orb = state.orbs[i];
       orb.y += orb.speed * dt;
@@ -418,6 +497,18 @@
       ctx.beginPath();
       ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Patrol hazards
+    for (const p of state.patrols) {
+      ctx.save();
+      ctx.fillStyle = "#ff8c00";
+      ctx.shadowColor = "#ff8c00";
+      ctx.shadowBlur = 12;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
       ctx.restore();
     }
 
