@@ -31,6 +31,10 @@
     return 60 + (level - 2) * 15;
   }
 
+  function getLevelTarget(level) {
+    return 800 + (level - 1) * 500;
+  }
+
   const STATES = Object.freeze({
     START: "start",
     PLAYING: "playing",
@@ -47,6 +51,8 @@
     multiplier: 1,
     riskCooldown: 0,
     shieldTimer: 0,
+    tutorialStep: 1, // 1: move, 2: collect orb, 3: risk pass, 4: complete
+    moveDistance: 0,
     bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
     level: 1,
     levelTimer: 0,
@@ -122,7 +128,7 @@
       },
     ];
 
-    const count = Math.min(laneTemplates.length, state.level);
+    const count = Math.min(laneTemplates.length, Math.max(3, state.level));
     for (let i = 0; i < count; i += 1) {
       state.patrols.push({ ...laneTemplates[i] });
     }
@@ -134,6 +140,8 @@
     state.multiplier = 1;
     state.riskCooldown = 0;
     state.shieldTimer = 0;
+    state.tutorialStep = 1;
+    state.moveDistance = 0;
     state.level = 1;
     state.levelTimer = 0;
     state.elapsed = 0;
@@ -261,7 +269,7 @@
   }
 
   function updateHud() {
-    const targetScore = state.level * 500;
+    const targetScore = getLevelTarget(state.level);
     const timeLeft = Math.max(0, Math.ceil(getLevelDuration(state.level) - state.levelTimer));
     levelEl.textContent = String(state.level);
     scoreEl.textContent = String(Math.floor(state.score));
@@ -383,6 +391,9 @@
       const safeBonus = Math.round(25 * state.multiplier);
       state.score += safeBonus;
       state.riskCooldown = 1.5;
+      if (state.tutorialStep === 3) {
+        state.tutorialStep = 4;
+      }
       emitParticles(state.player.x, state.player.y, "#38f27c", 8);
       spawnFloatingText(state.player.x, state.player.y - 22, `+${safeBonus} SAFE!`, "#38f27c");
       updateHud();
@@ -402,7 +413,7 @@
     state.score += dt * (10 + state.level * 2) * state.multiplier;
 
     if (state.levelTimer >= getLevelDuration(state.level)) {
-      const targetScore = state.level * 500;
+      const targetScore = getLevelTarget(state.level);
       if (state.score >= targetScore) {
         triggerLevelComplete();
       } else {
@@ -419,6 +430,12 @@
       moveY /= length;
       state.player.x += moveX * state.player.speed * dt;
       state.player.y += moveY * state.player.speed * dt;
+      if (state.tutorialStep === 1) {
+        state.moveDistance += state.player.speed * dt;
+        if (state.moveDistance >= 60) {
+          state.tutorialStep = 2;
+        }
+      }
       clampPlayer();
     }
 
@@ -509,6 +526,9 @@
         const orbPoints = Math.round(100 * state.multiplier);
         state.score += orbPoints;
         state.multiplier = Math.min(5, state.multiplier + 1);
+        if (state.tutorialStep === 2) {
+          state.tutorialStep = 3;
+        }
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
         spawnFloatingText(orb.x, orb.y - 12, `+${orbPoints}`, "#ffd500");
         state.orbs.splice(i, 1);
@@ -719,6 +739,30 @@
       ctx.shadowBlur = 8;
       ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
+    }
+
+    // Step-by-step tutorial prompt
+    if (state.mode === STATES.PLAYING && state.tutorialStep < 4) {
+      const prompts = {
+        1: "Step 1: Move with Arrow Keys or WASD",
+        2: "Step 2: Collect a glowing orb!",
+        3: "Step 3: Try a risk pass (enter & exit a dashed ring)",
+      };
+      const msg = prompts[state.tutorialStep];
+      if (msg) {
+        ctx.save();
+        ctx.fillStyle = "rgba(18, 8, 38, 0.85)";
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(WIDTH / 2 - 210, WALL_THICKNESS + 10, 420, 32);
+        ctx.strokeRect(WIDTH / 2 - 210, WALL_THICKNESS + 10, 420, 32);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 14px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(msg, WIDTH / 2, WALL_THICKNESS + 26);
+        ctx.restore();
+      }
     }
   }
 
