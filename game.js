@@ -202,13 +202,27 @@
 
   function spawnOrb() {
     const radius = 9;
-    const minX = WALL_THICKNESS + radius + 12;
-    const maxX = WIDTH - WALL_THICKNESS - radius - 12;
+    const minX = WALL_THICKNESS + radius + 16;
+    const maxX = WIDTH - WALL_THICKNESS - radius - 16;
+    const minY = WALL_THICKNESS + radius + 16;
+    const maxY = HEIGHT - WALL_THICKNESS - radius - 16;
+    const minDistanceFromPlayer = 180;
+
+    let x = minX;
+    let y = minY;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      x = minX + Math.random() * (maxX - minX);
+      y = minY + Math.random() * (maxY - minY);
+      if (Math.hypot(x - state.player.x, y - state.player.y) >= minDistanceFromPlayer) {
+        break;
+      }
+    }
+
     state.orbs.push({
-      x: minX + Math.random() * (maxX - minX),
-      y: WALL_THICKNESS - radius,
+      x,
+      y,
       radius,
-      speed: 150 + state.level * 18,
+      speed: 110 + state.level * 15,
     });
   }
 
@@ -324,7 +338,7 @@
           orb.radius * 2
         )
       ) {
-        state.score += 50;
+        state.score += 100;
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
         state.orbs.splice(i, 1);
         continue;
