@@ -24,7 +24,12 @@
   const HEIGHT = canvas.height;
   const WALL_THICKNESS = 16;
   const MAX_LEVEL = 5;
-  const LEVEL_DURATION = 15; // seconds per level
+
+  function getLevelDuration(level) {
+    if (level === 1) return 45;
+    if (level === 2) return 60;
+    return 60 + (level - 2) * 15;
+  }
 
   const STATES = Object.freeze({
     START: "start",
@@ -217,13 +222,13 @@
     );
   }
 
-  function triggerLose() {
+  function triggerLose(reason = "You collided with a falling block.") {
     state.mode = STATES.LOSE;
     saveBestScore();
     updateHud();
     showOverlay(
       "Game Over",
-      "You collided with a falling block.",
+      reason,
       `Final Score: ${Math.floor(state.score)}  •  Level ${state.level}`,
       "Play Again"
     );
@@ -257,7 +262,7 @@
 
   function updateHud() {
     const targetScore = state.level * 500;
-    const timeLeft = Math.max(0, Math.ceil(LEVEL_DURATION - state.levelTimer));
+    const timeLeft = Math.max(0, Math.ceil(getLevelDuration(state.level) - state.levelTimer));
     levelEl.textContent = String(state.level);
     scoreEl.textContent = String(Math.floor(state.score));
     targetEl.textContent = String(targetScore);
@@ -396,8 +401,13 @@
     }
     state.score += dt * (10 + state.level * 2) * state.multiplier;
 
-    if (state.levelTimer >= LEVEL_DURATION) {
-      triggerLevelComplete();
+    if (state.levelTimer >= getLevelDuration(state.level)) {
+      const targetScore = state.level * 500;
+      if (state.score >= targetScore) {
+        triggerLevelComplete();
+      } else {
+        triggerLose("Time's up! You didn't reach the target score.");
+      }
       return;
     }
 
