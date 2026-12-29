@@ -53,6 +53,7 @@
       y: HEIGHT - WALL_THICKNESS - 34,
       width: 44,
       height: 18,
+      radius: 16,
       speed: 360,
     },
     hazards: [],
@@ -291,23 +292,19 @@
   }
 
   function clampPlayer() {
-    const halfW = state.player.width / 2;
-    const halfH = state.player.height / 2;
-    const minX = WALL_THICKNESS + halfW;
-    const maxX = WIDTH - WALL_THICKNESS - halfW;
-    const minY = WALL_THICKNESS + halfH + 8;
-    const maxY = HEIGHT - WALL_THICKNESS - halfH;
+    const r = state.player.radius;
+    const minX = WALL_THICKNESS + r;
+    const maxX = WIDTH - WALL_THICKNESS - r;
+    const minY = WALL_THICKNESS + r;
+    const maxY = HEIGHT - WALL_THICKNESS - r;
     if (state.player.x < minX) state.player.x = minX;
     if (state.player.x > maxX) state.player.x = maxX;
     if (state.player.y < minY) state.player.y = minY;
     if (state.player.y > maxY) state.player.y = maxY;
   }
 
-  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
-    return (
-      Math.abs(ax - bx) * 2 < aw + bw &&
-      Math.abs(ay - by) * 2 < ah + bh
-    );
+  function circlesOverlap(ax, ay, ar, bx, by, br) {
+    return Math.hypot(ax - bx, ay - by) <= ar + br;
   }
 
   function update(dt) {
@@ -349,15 +346,13 @@
       h.y += h.speed * dt;
 
       if (
-        rectsOverlap(
+        circlesOverlap(
           state.player.x,
           state.player.y,
-          state.player.width,
-          state.player.height,
+          state.player.radius,
           h.x,
           h.y,
-          h.size,
-          h.size
+          h.size * 0.5
         )
       ) {
         emitParticles(state.player.x, state.player.y, "#f43f5e", 22);
@@ -384,15 +379,13 @@
       }
 
       if (
-        rectsOverlap(
+        circlesOverlap(
           state.player.x,
           state.player.y,
-          state.player.width,
-          state.player.height,
+          state.player.radius,
           p.x,
           p.y,
-          p.size,
-          p.size
+          p.size * 0.5
         )
       ) {
         emitParticles(state.player.x, state.player.y, "#ff2e93", 22);
@@ -406,15 +399,13 @@
       orb.y += orb.speed * dt;
 
       if (
-        rectsOverlap(
+        circlesOverlap(
           state.player.x,
           state.player.y,
-          state.player.width,
-          state.player.height,
+          state.player.radius,
           orb.x,
           orb.y,
-          orb.radius * 2,
-          orb.radius * 2
+          orb.radius
         )
       ) {
         state.score += 100;
@@ -483,8 +474,14 @@
   }
 
   function drawHazardWarningRing(hx, hy, radius) {
-    const dist = Math.hypot(state.player.x - hx, state.player.y - hy);
-    const inRange = dist <= radius;
+    const inRange = circlesOverlap(
+      state.player.x,
+      state.player.y,
+      state.player.radius,
+      hx,
+      hy,
+      radius
+    );
 
     ctx.save();
     ctx.setLineDash([6, 6]);
