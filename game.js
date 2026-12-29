@@ -45,6 +45,8 @@
     keys: {
       left: false,
       right: false,
+      up: false,
+      down: false,
     },
     player: {
       x: WIDTH / 2,
@@ -227,11 +229,16 @@
   }
 
   function clampPlayer() {
-    const half = state.player.width / 2;
-    const minX = WALL_THICKNESS + half;
-    const maxX = WIDTH - WALL_THICKNESS - half;
+    const halfW = state.player.width / 2;
+    const halfH = state.player.height / 2;
+    const minX = WALL_THICKNESS + halfW;
+    const maxX = WIDTH - WALL_THICKNESS - halfW;
+    const minY = WALL_THICKNESS + halfH + 8;
+    const maxY = HEIGHT - WALL_THICKNESS - halfH;
     if (state.player.x < minX) state.player.x = minX;
     if (state.player.x > maxX) state.player.x = maxX;
+    if (state.player.y < minY) state.player.y = minY;
+    if (state.player.y > maxY) state.player.y = maxY;
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -251,9 +258,14 @@
       return;
     }
 
-    const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
-    if (moveDir !== 0) {
-      state.player.x += moveDir * state.player.speed * dt;
+    let moveX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+    let moveY = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+    if (moveX !== 0 || moveY !== 0) {
+      const length = Math.hypot(moveX, moveY);
+      moveX /= length;
+      moveY /= length;
+      state.player.x += moveX * state.player.speed * dt;
+      state.player.y += moveY * state.player.speed * dt;
       clampPlayer();
     }
 
@@ -472,6 +484,10 @@
       state.keys.left = true;
     } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
       state.keys.right = true;
+    } else if (event.key === "ArrowUp" || event.key === "w" || event.key === "W") {
+      state.keys.up = true;
+    } else if (event.key === "ArrowDown" || event.key === "s" || event.key === "S") {
+      state.keys.down = true;
     } else if (event.key === " " || event.key === "p" || event.key === "P") {
       if (state.mode === STATES.PLAYING) {
         event.preventDefault();
@@ -485,6 +501,10 @@
       state.keys.left = false;
     } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
       state.keys.right = false;
+    } else if (event.key === "ArrowUp" || event.key === "w" || event.key === "W") {
+      state.keys.up = false;
+    } else if (event.key === "ArrowDown" || event.key === "s" || event.key === "S") {
+      state.keys.down = false;
     }
   });
 
