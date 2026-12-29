@@ -41,7 +41,7 @@ body {
 
 .hud {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(5, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 14px 18px;

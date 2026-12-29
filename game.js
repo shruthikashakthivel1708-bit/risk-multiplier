@@ -5,6 +5,8 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const livesEl = document.getElementById("lives");
+  const multiplierEl = document.getElementById("multiplier");
   const bestScoreEl = document.getElementById("best-score");
   const levelEl = document.getElementById("level");
   const pauseBtn = document.getElementById("pause-btn");
@@ -34,6 +36,9 @@
     mode: STATES.START,
     paused: false,
     score: 0,
+    lives: 3,
+    multiplier: 1,
+    shieldTimer: 0,
     bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
     level: 1,
     levelTimer: 0,
@@ -116,6 +121,9 @@
 
   function resetGame() {
     state.score = 0;
+    state.lives = 3;
+    state.multiplier = 1;
+    state.shieldTimer = 0;
     state.level = 1;
     state.levelTimer = 0;
     state.elapsed = 0;
@@ -232,8 +240,24 @@
 
   function updateHud() {
     scoreEl.textContent = String(Math.floor(state.score));
+    livesEl.textContent = String(state.lives);
+    multiplierEl.textContent = `x${state.multiplier}`;
     bestScoreEl.textContent = String(state.bestScore);
     levelEl.textContent = String(state.level);
+  }
+
+  function handlePlayerHit(color) {
+    if (state.shieldTimer > 0) return;
+    state.lives -= 1;
+    state.multiplier = 1;
+    emitParticles(state.player.x, state.player.y, color, 22);
+    if (state.lives <= 0) {
+      state.lives = 0;
+      triggerLose();
+      return;
+    }
+    state.shieldTimer = 1.5;
+    updateHud();
   }
 
   function spawnHazard() {
@@ -310,7 +334,10 @@
   function update(dt) {
     state.elapsed += dt;
     state.levelTimer += dt;
-    state.score += dt * (10 + state.level * 2);
+    if (state.shieldTimer > 0) {
+      state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+    }
+    state.score += dt * (10 + state.level * 2) * state.multiplier;
 
     if (state.levelTimer >= LEVEL_DURATION) {
       triggerLevelComplete();
@@ -355,9 +382,10 @@
           h.size * 0.5
         )
       ) {
-        emitParticles(state.player.x, state.player.y, "#f43f5e", 22);
-        triggerLose();
-        return;
+        state.hazards.splice(i, 1);
+        handlePlayerHit("#f43f5e");
+        if (state.mode !== STATES.PLAYING) return;
+        continue;
       }
 
       if (h.y - h.size / 2 > HEIGHT) {
@@ -388,9 +416,8 @@
           p.size * 0.5
         )
       ) {
-        emitParticles(state.player.x, state.player.y, "#ff2e93", 22);
-        triggerLose();
-        return;
+        handlePlayerHit("#ff2e93");
+        if (state.mode !== STATES.PLAYING) return;
       }
     }
 
@@ -408,7 +435,8 @@
           orb.radius
         )
       ) {
-        state.score += 100;
+        state.score += 100 * state.multiplier;
+        state.multiplier = Math.min(5, state.multiplier + 1);
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
         state.orbs.splice(i, 1);
         continue;
@@ -575,6 +603,17 @@
     ctx.beginPath();
     ctx.arc(px, py + hh + 2, 4, 0, Math.PI * 2);
     ctx.fill();
+
+    // Shield indicator
+    if (state.shieldTimer > 0) {
+      ctx.strokeStyle = "#38f27c";
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = "#38f27c";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(px, py, state.player.radius + 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Particles
