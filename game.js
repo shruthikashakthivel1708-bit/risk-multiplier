@@ -5,9 +5,11 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const targetEl = document.getElementById("target");
   const livesEl = document.getElementById("lives");
   const multiplierEl = document.getElementById("multiplier");
-  const bestScoreEl = document.getElementById("best-score");
+  const timeEl = document.getElementById("time");
+  const statusEl = document.getElementById("status");
   const levelEl = document.getElementById("level");
   const pauseBtn = document.getElementById("pause-btn");
 
@@ -146,6 +148,7 @@
     resetGame();
     state.mode = STATES.PLAYING;
     state.lastTime = performance.now();
+    updateHud();
     hideOverlay();
     pauseBtn.textContent = "Pause";
   }
@@ -168,6 +171,7 @@
   function togglePause() {
     if (state.mode !== STATES.PLAYING) return;
     state.paused = !state.paused;
+    updateHud();
     if (state.paused) {
       pauseBtn.textContent = "Resume";
       showOverlay("Paused", "Take a breather. Ready when you are.", "", "Resume");
@@ -242,12 +246,25 @@
     overlay.classList.add("hidden");
   }
 
+  function getStatusLabel() {
+    if (state.mode === STATES.START) return "Ready";
+    if (state.mode === STATES.PLAYING) return state.paused ? "Paused" : "Playing";
+    if (state.mode === STATES.LEVEL_COMPLETE) return "Cleared";
+    if (state.mode === STATES.WIN) return "Win";
+    if (state.mode === STATES.LOSE) return "Lose";
+    return "Ready";
+  }
+
   function updateHud() {
-    scoreEl.textContent = String(Math.floor(state.score));
-    livesEl.textContent = String(state.lives);
-    multiplierEl.textContent = `x${Number(state.multiplier.toFixed(1))}`;
-    bestScoreEl.textContent = String(state.bestScore);
+    const targetScore = state.level * 500;
+    const timeLeft = Math.max(0, Math.ceil(LEVEL_DURATION - state.levelTimer));
     levelEl.textContent = String(state.level);
+    scoreEl.textContent = String(Math.floor(state.score));
+    targetEl.textContent = String(targetScore);
+    multiplierEl.textContent = `x${Number(state.multiplier.toFixed(1))}`;
+    timeEl.textContent = `${timeLeft}s`;
+    livesEl.textContent = String(state.lives);
+    statusEl.textContent = getStatusLabel();
   }
 
   function handlePlayerHit(color) {
@@ -363,6 +380,7 @@
       state.riskCooldown = 1.5;
       emitParticles(state.player.x, state.player.y, "#38f27c", 8);
       spawnFloatingText(state.player.x, state.player.y - 22, `+${safeBonus} SAFE!`, "#38f27c");
+      updateHud();
     }
     entity.inRiskZone = inRisk;
   }
@@ -484,6 +502,7 @@
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
         spawnFloatingText(orb.x, orb.y - 12, `+${orbPoints}`, "#ffd500");
         state.orbs.splice(i, 1);
+        updateHud();
         continue;
       }
 
