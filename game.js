@@ -11,6 +11,7 @@
   const timeEl = document.getElementById("time");
   const statusEl = document.getElementById("status");
   const levelEl = document.getElementById("level");
+  const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
 
   const overlay = document.getElementById("overlay");
@@ -63,6 +64,7 @@
     spawnTimer: 0,
     orbTimer: 0,
     lastTime: 0,
+    muted: false,
     pointerActive: false,
     keys: {
       left: false,
@@ -87,6 +89,66 @@
   };
 
   bestScoreEl.textContent = String(state.bestScore);
+
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.14, delay = 0) {
+    if (state.muted) return;
+    ensureAudio();
+    if (!audioCtx) return;
+
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playSound(kind) {
+    if (state.muted) return;
+    if (kind === "collect") {
+      playTone(660, 0.09, "triangle", 0.14, 0);
+      playTone(880, 0.12, "triangle", 0.14, 0.06);
+    } else if (kind === "risk") {
+      playTone(520, 0.08, "sine", 0.12, 0);
+      playTone(780, 0.12, "sine", 0.12, 0.06);
+    } else if (kind === "hit") {
+      playTone(180, 0.18, "sawtooth", 0.16, 0);
+      playTone(110, 0.22, "sawtooth", 0.16, 0.08);
+    } else if (kind === "win") {
+      playTone(523.25, 0.12, "triangle", 0.15, 0);
+      playTone(659.25, 0.12, "triangle", 0.15, 0.1);
+      playTone(783.99, 0.14, "triangle", 0.15, 0.2);
+      playTone(1046.5, 0.28, "triangle", 0.16, 0.32);
+    } else if (kind === "lose") {
+      playTone(300, 0.16, "sawtooth", 0.15, 0);
+      playTone(220, 0.18, "sawtooth", 0.15, 0.14);
+      playTone(150, 0.28, "sawtooth", 0.15, 0.28);
+    }
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? "Unmute" : "Mute";
+  }
 
   function clearInputs() {
     state.keys.left = false;
@@ -306,6 +368,7 @@
     clearInputs();
     saveBestScore();
     updateHud();
+    playSound("win");
     showOverlay(
       "You Win!",
       `You cleared all ${MAX_LEVEL} levels!`,
@@ -319,6 +382,7 @@
     clearInputs();
     saveBestScore();
     updateHud();
+    playSound("lose");
     showOverlay(
       "Game Over",
       reason,
@@ -370,6 +434,7 @@
     state.lives -= 1;
     state.multiplier = 1;
     state.riskCooldown = 1.5;
+    playSound("hit");
     emitParticles(state.player.x, state.player.y, color, 22);
     if (state.lives <= 0) {
       state.lives = 0;
@@ -482,6 +547,7 @@
       if (state.tutorialStep === 3) {
         state.tutorialStep = 4;
       }
+      playSound("risk");
       emitParticles(state.player.x, state.player.y, "#38f27c", 8);
       spawnFloatingText(state.player.x, state.player.y - 22, `+${safeBonus} SAFE!`, "#38f27c");
       updateHud();
@@ -626,6 +692,7 @@
         if (state.tutorialStep === 2) {
           state.tutorialStep = 3;
         }
+        playSound("collect");
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
         spawnFloatingText(orb.x, orb.y - 12, `+${orbPoints}`, "#ffd500");
         state.orbs.splice(i, 1);
@@ -882,10 +949,12 @@
     state.rafId = requestAnimationFrame(loop);
   }
 
-  function setPointerX(clientX) {
+  function setPointerPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = WIDTH / rect.width;
+    const scaleY = HEIGHT / rect.height;
     state.player.x = (clientX - rect.left) * scaleX;
+    state.player.y = (clientY - rect.top) * scaleY;
     clampPlayer();
   }
 
@@ -921,18 +990,19 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (state.mode !== STATES.PLAYING || state.paused) return;
     state.pointerActive = true;
-    setPointerX(event.clientX);
+    setPointerPos(event.clientX, event.clientY);
   });
 
   canvas.addEventListener("pointermove", (event) => {
     if (!state.pointerActive || state.mode !== STATES.PLAYING || state.paused) return;
-    setPointerX(event.clientX);
+    setPointerPos(event.clientX, event.clientY);
   });
 
   window.addEventListener("pointerup", () => {
     state.pointerActive = false;
   });
 
+  muteBtn.addEventListener("click", toggleMute);
   pauseBtn.addEventListener("click", togglePause);
   startBtn.addEventListener("click", () => {
     if (state.mode === STATES.PLAYING && state.paused) {

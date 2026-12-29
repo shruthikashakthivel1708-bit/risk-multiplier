@@ -41,7 +41,7 @@ body {
 
 .hud {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) auto auto;
   align-items: center;
   gap: 12px;
   padding: 14px 18px;
@@ -201,4 +201,21 @@ body {
 .primary-btn:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #0d7a38;
+}
+
+@media (max-width: 640px) {
+  .hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .hud-value {
+    font-size: 1.1rem;
+  }
+
+  .hud-btn {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
 }
