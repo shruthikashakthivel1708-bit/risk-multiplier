@@ -482,6 +482,28 @@
     ctx.restore();
   }
 
+  function drawHazardWarningRing(hx, hy, radius) {
+    const dist = Math.hypot(state.player.x - hx, state.player.y - hy);
+    const inRange = dist <= radius;
+
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = inRange ? 2.5 : 1.5;
+    ctx.strokeStyle = inRange ? "#ffd500" : "rgba(255, 79, 163, 0.45)";
+    if (inRange) {
+      ctx.shadowColor = "#ffd500";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(255, 46, 147, 0.14)";
+    }
+    ctx.beginPath();
+    ctx.arc(hx, hy, radius, 0, Math.PI * 2);
+    if (inRange) {
+      ctx.fill();
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function render() {
     ctx.fillStyle = "#080416";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -502,6 +524,7 @@
 
     // Patrol hazards
     for (const p of state.patrols) {
+      drawHazardWarningRing(p.x, p.y, p.size * 1.9);
       ctx.save();
       ctx.fillStyle = "#ff8c00";
       ctx.shadowColor = "#ff8c00";
@@ -514,6 +537,7 @@
 
     // Hazards
     for (const h of state.hazards) {
+      drawHazardWarningRing(h.x, h.y, h.size * 1.8);
       ctx.save();
       ctx.fillStyle = "#f43f5e";
       ctx.shadowColor = "#f43f5e";
