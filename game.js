@@ -18,6 +18,7 @@
   const STORAGE_KEY = "neon_dodger_best_score";
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
+  const WALL_THICKNESS = 16;
   const MAX_LEVEL = 5;
   const LEVEL_DURATION = 15; // seconds per level
 
@@ -47,7 +48,7 @@
     },
     player: {
       x: WIDTH / 2,
-      y: HEIGHT - 54,
+      y: HEIGHT - WALL_THICKNESS - 34,
       width: 44,
       height: 18,
       speed: 360,
@@ -180,11 +181,13 @@
   }
 
   function spawnHazard() {
-    const size = 24 + Math.random() * 28;
+    const size = 24 + Math.random() * 26;
     const speed = 170 + state.level * 28 + Math.random() * 75;
+    const minX = WALL_THICKNESS + size / 2;
+    const maxX = WIDTH - WALL_THICKNESS - size / 2;
     state.hazards.push({
-      x: size / 2 + Math.random() * (WIDTH - size),
-      y: -size,
+      x: minX + Math.random() * (maxX - minX),
+      y: WALL_THICKNESS - size,
       size,
       speed,
     });
@@ -192,9 +195,11 @@
 
   function spawnOrb() {
     const radius = 9;
+    const minX = WALL_THICKNESS + radius + 12;
+    const maxX = WIDTH - WALL_THICKNESS - radius - 12;
     state.orbs.push({
-      x: radius + 12 + Math.random() * (WIDTH - (radius + 12) * 2),
-      y: -radius,
+      x: minX + Math.random() * (maxX - minX),
+      y: WALL_THICKNESS - radius,
       radius,
       speed: 150 + state.level * 18,
     });
@@ -218,8 +223,10 @@
 
   function clampPlayer() {
     const half = state.player.width / 2;
-    if (state.player.x < half) state.player.x = half;
-    if (state.player.x > WIDTH - half) state.player.x = WIDTH - half;
+    const minX = WALL_THICKNESS + half;
+    const maxX = WIDTH - WALL_THICKNESS - half;
+    if (state.player.x < minX) state.player.x = minX;
+    if (state.player.x > maxX) state.player.x = maxX;
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -325,29 +332,51 @@
   }
 
   function drawGrid() {
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.08)";
     ctx.lineWidth = 1;
     const step = 40;
 
-    for (let x = step; x < WIDTH; x += step) {
+    for (let x = WALL_THICKNESS + step; x < WIDTH - WALL_THICKNESS; x += step) {
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, HEIGHT);
+      ctx.moveTo(x, WALL_THICKNESS);
+      ctx.lineTo(x, HEIGHT - WALL_THICKNESS);
       ctx.stroke();
     }
 
-    for (let y = step; y < HEIGHT; y += step) {
+    for (let y = WALL_THICKNESS + step; y < HEIGHT - WALL_THICKNESS; y += step) {
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(WIDTH, y);
+      ctx.moveTo(WALL_THICKNESS, y);
+      ctx.lineTo(WIDTH - WALL_THICKNESS, y);
       ctx.stroke();
     }
   }
 
+  function drawWalls() {
+    ctx.save();
+    ctx.fillStyle = "#2b1654";
+    ctx.fillRect(0, 0, WIDTH, WALL_THICKNESS); // Top
+    ctx.fillRect(0, HEIGHT - WALL_THICKNESS, WIDTH, WALL_THICKNESS); // Bottom
+    ctx.fillRect(0, 0, WALL_THICKNESS, HEIGHT); // Left
+    ctx.fillRect(WIDTH - WALL_THICKNESS, 0, WALL_THICKNESS, HEIGHT); // Right
+
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 10;
+    ctx.strokeRect(
+      WALL_THICKNESS,
+      WALL_THICKNESS,
+      WIDTH - WALL_THICKNESS * 2,
+      HEIGHT - WALL_THICKNESS * 2
+    );
+    ctx.restore();
+  }
+
   function render() {
-    ctx.fillStyle = "#050811";
+    ctx.fillStyle = "#080416";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     drawGrid();
+    drawWalls();
 
     // Orbs
     for (const orb of state.orbs) {
