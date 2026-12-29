@@ -23,7 +23,7 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const WALL_THICKNESS = 16;
-  const MAX_LEVEL = 8;
+  const MAX_LEVEL = 2;
 
   function getLevelDuration(level) {
     if (level === 1) return 45;
