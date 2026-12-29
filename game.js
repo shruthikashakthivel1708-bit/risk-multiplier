@@ -38,6 +38,7 @@
     score: 0,
     lives: 3,
     multiplier: 1,
+    riskCooldown: 0,
     shieldTimer: 0,
     bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
     level: 1,
@@ -123,6 +124,7 @@
     state.score = 0;
     state.lives = 3;
     state.multiplier = 1;
+    state.riskCooldown = 0;
     state.shieldTimer = 0;
     state.level = 1;
     state.levelTimer = 0;
@@ -241,7 +243,7 @@
   function updateHud() {
     scoreEl.textContent = String(Math.floor(state.score));
     livesEl.textContent = String(state.lives);
-    multiplierEl.textContent = `x${state.multiplier}`;
+    multiplierEl.textContent = `x${Number(state.multiplier.toFixed(1))}`;
     bestScoreEl.textContent = String(state.bestScore);
     levelEl.textContent = String(state.level);
   }
@@ -250,6 +252,7 @@
     if (state.shieldTimer > 0) return;
     state.lives -= 1;
     state.multiplier = 1;
+    state.riskCooldown = 1.5;
     emitParticles(state.player.x, state.player.y, color, 22);
     if (state.lives <= 0) {
       state.lives = 0;
@@ -331,9 +334,29 @@
     return Math.hypot(ax - bx, ay - by) <= ar + br;
   }
 
+  function updateRiskZoneState(entity, riskRadius) {
+    const inRisk = circlesOverlap(
+      state.player.x,
+      state.player.y,
+      state.player.radius,
+      entity.x,
+      entity.y,
+      riskRadius
+    );
+    if (entity.inRiskZone && !inRisk && state.riskCooldown <= 0 && state.shieldTimer <= 0) {
+      state.multiplier = Math.min(5, state.multiplier + 0.5);
+      state.riskCooldown = 1.5;
+      emitParticles(state.player.x, state.player.y, "#38f27c", 8);
+    }
+    entity.inRiskZone = inRisk;
+  }
+
   function update(dt) {
     state.elapsed += dt;
     state.levelTimer += dt;
+    if (state.riskCooldown > 0) {
+      state.riskCooldown = Math.max(0, state.riskCooldown - dt);
+    }
     if (state.shieldTimer > 0) {
       state.shieldTimer = Math.max(0, state.shieldTimer - dt);
     }
@@ -388,6 +411,8 @@
         continue;
       }
 
+      updateRiskZoneState(h, h.size * 1.8);
+
       if (h.y - h.size / 2 > HEIGHT) {
         state.hazards.splice(i, 1);
       }
@@ -419,6 +444,8 @@
         handlePlayerHit("#ff2e93");
         if (state.mode !== STATES.PLAYING) return;
       }
+
+      updateRiskZoneState(p, p.size * 1.9);
     }
 
     for (let i = state.orbs.length - 1; i >= 0; i -= 1) {
