@@ -23,7 +23,7 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const WALL_THICKNESS = 16;
-  const MAX_LEVEL = 5;
+  const MAX_LEVEL = 8;
 
   function getLevelDuration(level) {
     if (level === 1) return 45;
@@ -70,6 +70,7 @@
       up: false,
       down: false,
     },
+    rafId: null,
     player: {
       x: WIDTH / 2,
       y: HEIGHT - WALL_THICKNESS - 34,
@@ -86,6 +87,14 @@
   };
 
   bestScoreEl.textContent = String(state.bestScore);
+
+  function clearInputs() {
+    state.keys.left = false;
+    state.keys.right = false;
+    state.keys.up = false;
+    state.keys.down = false;
+    state.pointerActive = false;
+  }
 
   function resetPlayerPosition() {
     state.player.x = WIDTH / 2;
@@ -137,55 +146,69 @@
     }
 
     if (state.level >= 2) {
-      // Crossing diagonal hazards
+      // Crossing diagonal hazards through the centre (leaving safer outer edge routes)
       state.patrols.push(
         {
-          x: WIDTH * 0.25,
-          y: HEIGHT * 0.25,
-          vx: 85,
-          vy: 60,
-          minX: WALL_THICKNESS + 40,
-          maxX: WIDTH - WALL_THICKNESS - 40,
-          minY: WALL_THICKNESS + 40,
-          maxY: HEIGHT - WALL_THICKNESS - 40,
+          x: WIDTH * 0.3,
+          y: HEIGHT * 0.28,
+          vx: 90 + state.level * 6,
+          vy: 65 + state.level * 4,
+          minX: WALL_THICKNESS + 110,
+          maxX: WIDTH - WALL_THICKNESS - 110,
+          minY: WALL_THICKNESS + 80,
+          maxY: HEIGHT - WALL_THICKNESS - 80,
           size: 22,
         },
         {
-          x: WIDTH * 0.75,
-          y: HEIGHT * 0.25,
-          vx: -85,
-          vy: 60,
-          minX: WALL_THICKNESS + 40,
-          maxX: WIDTH - WALL_THICKNESS - 40,
-          minY: WALL_THICKNESS + 40,
-          maxY: HEIGHT - WALL_THICKNESS - 40,
+          x: WIDTH * 0.7,
+          y: HEIGHT * 0.28,
+          vx: -(90 + state.level * 6),
+          vy: 65 + state.level * 4,
+          minX: WALL_THICKNESS + 110,
+          maxX: WIDTH - WALL_THICKNESS - 110,
+          minY: WALL_THICKNESS + 80,
+          maxY: HEIGHT - WALL_THICKNESS - 80,
           size: 22,
         }
       );
 
-      // Circular orbiting hazards
+      // Circular orbiting hazards in the centre
       state.patrols.push(
         {
-          x: WIDTH * 0.35 + 75,
+          x: WIDTH * 0.38 + 70,
           y: HEIGHT * 0.5,
-          orbitCenterX: WIDTH * 0.35,
+          orbitCenterX: WIDTH * 0.38,
           orbitCenterY: HEIGHT * 0.5,
-          orbitRadius: 75,
+          orbitRadius: 70,
           angle: 0,
-          angularSpeed: 1.4,
+          angularSpeed: 1.4 + state.level * 0.1,
           size: 20,
         },
         {
-          x: WIDTH * 0.65 - 75,
+          x: WIDTH * 0.62 - 70,
           y: HEIGHT * 0.5,
-          orbitCenterX: WIDTH * 0.65,
+          orbitCenterX: WIDTH * 0.62,
           orbitCenterY: HEIGHT * 0.5,
-          orbitRadius: 75,
+          orbitRadius: 70,
           angle: Math.PI,
-          angularSpeed: -1.4,
+          angularSpeed: -(1.4 + state.level * 0.1),
           size: 20,
         }
       );
+    }
+
+    if (state.level >= 4) {
+      // Extra central orbiters for higher levels
+      state.patrols.push({
+        x: WIDTH * 0.5 + 95,
+        y: HEIGHT * 0.5,
+        orbitCenterX: WIDTH * 0.5,
+        orbitCenterY: HEIGHT * 0.5,
+        orbitRadius: 95,
+        angle: Math.PI / 2,
+        angularSpeed: 1.7,
+        size: 22,
+      });
     }
   }
 
@@ -208,6 +231,7 @@
     state.orbs = [];
     state.particles = [];
     state.floatingTexts = [];
+    clearInputs();
     resetPlayerPosition();
     spawnLevelPatrols();
     updateHud();
@@ -227,6 +251,7 @@
     state.levelTimer = 0;
     state.hazards = [];
     state.orbs = [];
+    clearInputs();
     resetPlayerPosition();
     spawnLevelPatrols();
     state.mode = STATES.PLAYING;
@@ -240,6 +265,7 @@
   function togglePause() {
     if (state.mode !== STATES.PLAYING) return;
     state.paused = !state.paused;
+    clearInputs();
     updateHud();
     if (state.paused) {
       pauseBtn.textContent = "Resume";
@@ -264,6 +290,7 @@
       return;
     }
     state.mode = STATES.LEVEL_COMPLETE;
+    clearInputs();
     saveBestScore();
     updateHud();
     showOverlay(
@@ -276,6 +303,7 @@
 
   function triggerWin() {
     state.mode = STATES.WIN;
+    clearInputs();
     saveBestScore();
     updateHud();
     showOverlay(
@@ -288,6 +316,7 @@
 
   function triggerLose(reason = "You collided with a falling block.") {
     state.mode = STATES.LOSE;
+    clearInputs();
     saveBestScore();
     updateHud();
     showOverlay(
@@ -842,7 +871,15 @@
       update(dt);
     }
     render();
-    requestAnimationFrame(loop);
+    state.rafId = requestAnimationFrame(loop);
+  }
+
+  function startLoop() {
+    if (state.rafId !== null) {
+      cancelAnimationFrame(state.rafId);
+    }
+    state.lastTime = performance.now();
+    state.rafId = requestAnimationFrame(loop);
   }
 
   function setPointerX(clientX) {
@@ -907,6 +944,5 @@
     }
   });
 
-  state.lastTime = performance.now();
-  requestAnimationFrame(loop);
+  startLoop();
 })();
