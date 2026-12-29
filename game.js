@@ -88,7 +88,7 @@
     floatingTexts: [],
   };
 
-  bestScoreEl.textContent = String(state.bestScore);
+  updateHud();
 
   let audioCtx = null;
 
