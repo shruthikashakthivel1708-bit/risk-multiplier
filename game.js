@@ -60,6 +60,11 @@
 
   bestScoreEl.textContent = String(state.bestScore);
 
+  function resetPlayerPosition() {
+    state.player.x = WIDTH / 2;
+    state.player.y = HEIGHT - WALL_THICKNESS - 34;
+  }
+
   function resetGame() {
     state.score = 0;
     state.level = 1;
@@ -71,7 +76,7 @@
     state.hazards = [];
     state.orbs = [];
     state.particles = [];
-    state.player.x = WIDTH / 2;
+    resetPlayerPosition();
     updateHud();
   }
 
@@ -88,7 +93,7 @@
     state.levelTimer = 0;
     state.hazards = [];
     state.orbs = [];
-    state.player.x = WIDTH / 2;
+    resetPlayerPosition();
     state.mode = STATES.PLAYING;
     state.paused = false;
     state.lastTime = performance.now();
@@ -400,17 +405,38 @@
       ctx.restore();
     }
 
-    // Player
+    // Player (bright, multi-shape arcade craft)
+    const px = state.player.x;
+    const py = state.player.y;
+    const hw = state.player.width / 2;
+    const hh = state.player.height / 2;
+
     ctx.save();
-    ctx.fillStyle = "#22d3ee";
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = 16;
-    ctx.fillRect(
-      state.player.x - state.player.width / 2,
-      state.player.y - state.player.height / 2,
-      state.player.width,
-      state.player.height
-    );
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 18;
+
+    // Outer wings / hull
+    ctx.fillStyle = "#00f0ff";
+    ctx.beginPath();
+    ctx.moveTo(px, py - hh - 8);
+    ctx.lineTo(px + hw, py + hh);
+    ctx.lineTo(px + hw * 0.45, py + hh * 0.55);
+    ctx.lineTo(px - hw * 0.45, py + hh * 0.55);
+    ctx.lineTo(px - hw, py + hh);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bright inner cockpit/core
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(px, py - 1, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Thruster glow
+    ctx.fillStyle = "#ffd500";
+    ctx.beginPath();
+    ctx.arc(px, py + hh + 2, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     // Particles
