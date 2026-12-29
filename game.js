@@ -32,7 +32,9 @@
   }
 
   function getLevelTarget(level) {
-    return 800 + (level - 1) * 500;
+    if (level === 1) return 800;
+    if (level === 2) return 2500;
+    return 2500 + (level - 2) * 1000;
   }
 
   const STATES = Object.freeze({
@@ -132,6 +134,58 @@
     const count = Math.min(laneTemplates.length, Math.max(3, state.level));
     for (let i = 0; i < count; i += 1) {
       state.patrols.push({ ...laneTemplates[i] });
+    }
+
+    if (state.level >= 2) {
+      // Crossing diagonal hazards
+      state.patrols.push(
+        {
+          x: WIDTH * 0.25,
+          y: HEIGHT * 0.25,
+          vx: 85,
+          vy: 60,
+          minX: WALL_THICKNESS + 40,
+          maxX: WIDTH - WALL_THICKNESS - 40,
+          minY: WALL_THICKNESS + 40,
+          maxY: HEIGHT - WALL_THICKNESS - 40,
+          size: 22,
+        },
+        {
+          x: WIDTH * 0.75,
+          y: HEIGHT * 0.25,
+          vx: -85,
+          vy: 60,
+          minX: WALL_THICKNESS + 40,
+          maxX: WIDTH - WALL_THICKNESS - 40,
+          minY: WALL_THICKNESS + 40,
+          maxY: HEIGHT - WALL_THICKNESS - 40,
+          size: 22,
+        }
+      );
+
+      // Circular orbiting hazards
+      state.patrols.push(
+        {
+          x: WIDTH * 0.35 + 75,
+          y: HEIGHT * 0.5,
+          orbitCenterX: WIDTH * 0.35,
+          orbitCenterY: HEIGHT * 0.5,
+          orbitRadius: 75,
+          angle: 0,
+          angularSpeed: 1.4,
+          size: 20,
+        },
+        {
+          x: WIDTH * 0.65 - 75,
+          y: HEIGHT * 0.5,
+          orbitCenterX: WIDTH * 0.65,
+          orbitCenterY: HEIGHT * 0.5,
+          orbitRadius: 75,
+          angle: Math.PI,
+          angularSpeed: -1.4,
+          size: 20,
+        }
+      );
     }
   }
 
@@ -485,16 +539,22 @@
     }
 
     for (const p of state.patrols) {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      if (typeof p.orbitRadius === "number") {
+        p.angle += p.angularSpeed * dt;
+        p.x = p.orbitCenterX + Math.cos(p.angle) * p.orbitRadius;
+        p.y = p.orbitCenterY + Math.sin(p.angle) * p.orbitRadius;
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
 
-      if (p.vx !== 0 && (p.x <= p.minX || p.x >= p.maxX)) {
-        p.vx *= -1;
-        p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
-      }
-      if (p.vy !== 0 && (p.y <= p.minY || p.y >= p.maxY)) {
-        p.vy *= -1;
-        p.y = Math.max(p.minY, Math.min(p.maxY, p.y));
+        if (p.vx !== 0 && (p.x <= p.minX || p.x >= p.maxX)) {
+          p.vx *= -1;
+          p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
+        }
+        if (p.vy !== 0 && (p.y <= p.minY || p.y >= p.maxY)) {
+          p.vy *= -1;
+          p.y = Math.max(p.minY, Math.min(p.maxY, p.y));
+        }
       }
 
       if (
