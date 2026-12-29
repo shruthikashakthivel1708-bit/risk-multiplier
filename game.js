@@ -66,6 +66,7 @@
     patrols: [],
     orbs: [],
     particles: [],
+    floatingTexts: [],
   };
 
   bestScoreEl.textContent = String(state.bestScore);
@@ -135,6 +136,7 @@
     state.hazards = [];
     state.orbs = [];
     state.particles = [];
+    state.floatingTexts = [];
     resetPlayerPosition();
     spawnLevelPatrols();
     updateHud();
@@ -334,6 +336,17 @@
     return Math.hypot(ax - bx, ay - by) <= ar + br;
   }
 
+  function spawnFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+  }
+
   function updateRiskZoneState(entity, riskRadius) {
     const inRisk = circlesOverlap(
       state.player.x,
@@ -345,8 +358,11 @@
     );
     if (entity.inRiskZone && !inRisk && state.riskCooldown <= 0 && state.shieldTimer <= 0) {
       state.multiplier = Math.min(5, state.multiplier + 0.5);
+      const safeBonus = Math.round(25 * state.multiplier);
+      state.score += safeBonus;
       state.riskCooldown = 1.5;
       emitParticles(state.player.x, state.player.y, "#38f27c", 8);
+      spawnFloatingText(state.player.x, state.player.y - 22, `+${safeBonus} SAFE!`, "#38f27c");
     }
     entity.inRiskZone = inRisk;
   }
@@ -462,9 +478,11 @@
           orb.radius
         )
       ) {
-        state.score += 100 * state.multiplier;
+        const orbPoints = Math.round(100 * state.multiplier);
+        state.score += orbPoints;
         state.multiplier = Math.min(5, state.multiplier + 1);
         emitParticles(orb.x, orb.y, "#fbbf24", 14);
+        spawnFloatingText(orb.x, orb.y - 12, `+${orbPoints}`, "#ffd500");
         state.orbs.splice(i, 1);
         continue;
       }
@@ -481,6 +499,15 @@
       p.life -= dt;
       if (p.life <= 0) {
         state.particles.splice(i, 1);
+      }
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i -= 1) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 36 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        state.floatingTexts.splice(i, 1);
       }
     }
 
@@ -649,6 +676,19 @@
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      ctx.restore();
+    }
+
+    // Floating score / bonus text
+    for (const ft of state.floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = "bold 16px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = ft.color;
+      ctx.shadowBlur = 8;
+      ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
   }
